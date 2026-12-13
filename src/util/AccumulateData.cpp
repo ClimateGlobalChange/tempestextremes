@@ -85,7 +85,7 @@ try {
 	std::string strAccumFrequency;
 
 	// Accumulate from previous times
-	bool fAccumBackward;
+	//bool fAccumBackward;
 
 	// Offset hour
 	int nOffsetHour;
@@ -113,7 +113,7 @@ try {
 		CommandLineString(strOutputDataList, "out_data_list", "");
 		CommandLineStringD(strOp, "op", "sum", "[sum|avg|min|max]");
 		CommandLineStringD(strAccumFrequency, "accumfreq", "6h", "[1h|3h|6h|daily|monthly|annual|wateryear]");
-		CommandLineBool(fAccumBackward, "accumbackward");
+		//CommandLineBool(fAccumBackward, "accumbackward");
 		CommandLineInt(nOffsetHour, "offsethour", 0);
 		CommandLineBool(fMissingData, "missingdata");
 		CommandLineString(strVariable, "var", "");
@@ -266,31 +266,12 @@ try {
 
 		vecPos.clear();
 		vecSize.clear();
-/*
-		if (dataAccum.IsAttached()) {
-			if ((m_eAccumOp == AccumulateDataOp_Sum) ||
-			    (m_eAccumOp == AccumulateDataOp_Avg)
-			) {
-				dataAccum.Zero();
-	
-			} else if (m_eAccumOp == AccumulateDataOp_Min) {
-				for (size_t i = 0; i < sTotalSize; i++) {
-					dataAccum[i] = std::numeric_limits<float>::max();
-				}
-	
-			} else if (m_eAccumOp == AccumulateDataOp_Max) {
-				for (size_t i = 0; i < sTotalSize; i++) {
-					dataAccum[i] = -std::numeric_limits<float>::max();
-				}
-			}
-		}
-*/
+
 		if (dataAccumCount.IsAttached()) {
 			dataAccumCount.Zero();
 		}
 
 		NcTimeDimension vecTimesOut;
-		Time timeLastFileTime(Time::CalendarUnknown);
 		NcFile * pncfileout = NULL;
 		NcVar * varout = NULL;
 		int iCurrentAccumIndex = -1;
@@ -321,6 +302,9 @@ try {
 			// Get FillValue
 			bool fHasFillValue = false;
 			float dFillValue = std::numeric_limits<float>::max();
+			if (m_eAccumOp == AccumulateDataOp_Max) {
+				dFillValue = -std::numeric_limits<float>::max();
+			}
 			if (fMissingData) {
 				NcAtt * attFillValue = var->get_att("_FillValue");
 				if (attFillValue == NULL) {
@@ -475,7 +459,7 @@ try {
 
 			// Last processed time from previous file, when reducing multiple input files to one output file
 			if ((vecInputFiles.size() > 1) && (vecOutputFiles.size() == 1)) {
-				timeLastFileTime = vecTimesIn[vecTimesIn.size()-1];
+				timeLastProcessed = vecTimesIn[vecTimesIn.size()-1];
 			}
 
 			// Open output file
@@ -551,23 +535,7 @@ try {
 					_EXCEPTION1("Error adding variable \"%s\" to output file", var->name());
 				}
 	
-				if (m_eAccumOp == AccumulateDataOp_Min) {
-					if (fMissingData && fHasFillValue) {
-						varout->add_att("_FillValue", dFillValue);
-					} else {
-						varout->add_att("_FillValue", std::numeric_limits<float>::max());
-					}
-				} else if (m_eAccumOp == AccumulateDataOp_Max) {
-					if (fMissingData && fHasFillValue) {
-						varout->add_att("_FillValue", dFillValue);
-					} else {
-						varout->add_att("_FillValue", -std::numeric_limits<float>::max());
-					}
-				} else {
-					if (fHasFillValue) {
-						varout->add_att("_FillValue", dFillValue);
-					}
-				}
+				varout->add_att("_FillValue", dFillValue);
 
 				CopyNcVarAttributes(var, varout);
 
@@ -751,7 +719,7 @@ try {
 		}
 
 		// Close the file
-		if ((vecInputFiles.size() > 1) && (vecOutputFiles.size() == 1)) {
+		if (vecOutputFiles.size() == 1) {
 			delete pncfileout;
 		}
 
@@ -763,7 +731,9 @@ try {
 	AnnounceBanner();
 
 } catch(Exception & e) {
-	Announce(e.ToString().c_str());
+	Announce("%s", e.ToString().c_str());
+	return (-1);
 }
+	return (0);
 }
 
